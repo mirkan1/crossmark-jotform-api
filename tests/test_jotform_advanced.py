@@ -8,6 +8,7 @@ from unittest.mock import (
     call,
 )
 from datetime import datetime
+from requests.exceptions import HTTPError
 from crossmark_jotform_api.jotForm import JotForm, JotFormSubmission
 
 
@@ -220,6 +221,30 @@ class TestJotFormAdvanced(unittest.TestCase):
 
         with self.assertRaises(ValueError):
             JotForm.get_submission_data_by_query(123, self.api_key, self.form_id)
+
+    @patch("crossmark_jotform_api.jotForm.sleep")
+    @patch("crossmark_jotform_api.jotForm.requests.get")
+    def test_submission_fetches_wait_only_before_429_retries(self, mock_get, mock_sleep):
+        with patch.object(
+            JotForm, "_fetch_submissions_count", return_value=0
+        ), patch.object(JotForm, "update"):
+            jotform = JotForm(self.api_key, self.form_id)
+
+        response = Mock(status_code=429)
+        response.raise_for_status.side_effect = HTTPError(response=response)
+        mock_get.return_value = response
+        for fetch, args in [
+            (jotform._fetch_new_submissions, (5,)),
+            (jotform._fetch_updated_submissions, ()),
+        ]:
+            with self.subTest(fetch=fetch.__name__):
+                mock_get.reset_mock()
+                mock_sleep.reset_mock()
+                self.assertFalse(fetch(*args, max_attempts=2, limit=25))
+                self.assertEqual(mock_get.call_count, 3)
+                self.assertEqual(mock_sleep.call_args_list, [call(1), call(2)])
+                for request in mock_get.call_args_list:
+                    self.assertIn("limit=25&", request.args[0])
 
     @patch("crossmark_jotform_api.jotForm.sleep", return_value=None)
     @patch("crossmark_jotform_api.jotForm.requests.get")
