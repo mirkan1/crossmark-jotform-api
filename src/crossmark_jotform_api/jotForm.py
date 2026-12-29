@@ -603,8 +603,10 @@ class JotForm(ABC):
         except requests.exceptions.HTTPError as http_err:
             if http_err.response is not None:
                 if http_err.response.status_code == 429:  # Too Many Requests
-                    self._print(f"Request failed: {http_err}. Retrying with backoff...")
                     if attempt < max_attempts:
+                        delay = min(2**attempt, 60)
+                        self._print(f"Rate limited. Retrying in {delay} seconds.")
+                        sleep(delay)
                         return self._fetch_new_submissions(
                             count,
                             attempt + 1,
@@ -683,10 +685,12 @@ class JotForm(ABC):
         except requests.exceptions.HTTPError as http_err:
             if http_err.response is not None:
                 if http_err.response.status_code == 429:  # Too Many Requests
-                    self._print(f"Request failed: {http_err}. Retrying with backoff...")
                     if attempt < max_attempts:
+                        delay = min(2**attempt, 60)
+                        self._print(f"Rate limited. Retrying in {delay} seconds.")
+                        sleep(delay)
                         return self._fetch_updated_submissions(
-                            attempt + 1, max_attempts
+                            attempt + 1, max_attempts, limit
                         )
                 elif http_err.response.status_code == 504:  # Gateway timeout
                     self._print(f"Request failed: {http_err}. Retrying with backoff...")
