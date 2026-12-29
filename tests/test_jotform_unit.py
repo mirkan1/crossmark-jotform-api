@@ -902,6 +902,45 @@ class TestJotFormSubmission(unittest.TestCase):
         result = submission.get_value(test_dict)
         self.assertEqual(result, "test answer")
 
+    def test_get_value_unwraps_scalar_full_answer(self):
+        for value in (" demo ", "", 0, False, 1.5):
+            with self.subTest(value=value):
+                data = {
+                    "answers": {
+                        "1": {"type": "control_phone", "answer": {"full": value}}
+                    }
+                }
+                submission = JotFormSubmission(data, "")
+                record = submission.get_answer_by_key(1)
+
+                self.assertIs(submission.get_value(record), value)
+                self.assertIs(submission.get_value(record), value)
+                self.assertEqual(record["answer"], {"full": value})
+
+    def test_get_value_preserves_other_answer_shapes(self):
+        submission = JotFormSubmission({"answers": {}}, "")
+        for value in (
+            None,
+            False,
+            0,
+            "",
+            {},
+            {"full": None},
+            {"full": ["demo"]},
+            {"full": {"full": "demo"}},
+            {"full": "demo", "part": "other"},
+            {"answer": "demo"},
+            {"other": "demo"},
+        ):
+            with self.subTest(value=value):
+                self.assertIs(submission.get_value({"answer": value}), value)
+
+        item = {"full": "demo"}
+        self.assertIs(submission.get_value({"answer": [item, "other"]}), item)
+        self.assertEqual(submission.get_value(item), "demo")
+        record = {"key": "1", "full": "demo"}
+        self.assertIs(submission.get_value(record), record)
+
     def test_make_array_with_string(self):
         """Test make_array with string input"""
         submission = JotFormSubmission(self.sample_submission, self.api_key)

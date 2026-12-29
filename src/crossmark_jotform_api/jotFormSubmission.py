@@ -418,13 +418,17 @@ class JotFormSubmission(ABC):
         - `get_value(get_answer_by_text("CASE")) == get_answer_by_text("CASE")["answer"]`
         - It won't throw an error if the answer is missing.
         ### Returns:
-        - first element of the list else the value itself
+        - First list item, scalar from a sole `full` field, or the answer itself.
         """
         if isinstance(obj, str):
             return obj.strip()  # type: ignore
         elif isinstance(obj, dict):  # pyright: ignore[reportUnnecessaryIsInstance]
             if "answer" in obj:
-                answer: AnswerValue = obj["answer"]  # type: ignore
+                answer = obj["answer"]
+                if isinstance(answer, dict) and answer.keys() == {"full"}:
+                    full = answer["full"]
+                    if isinstance(full, (str, int, float, bool)):
+                        return full
                 if isinstance(answer, list):
                     return answer[0]  # type: ignore
                 return answer
